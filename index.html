@@ -610,12 +610,12 @@
             <h4>Checkboxes</h4>
             <div class="g-row"><span class="tri-legend-dot off"></span><span>Off — excluded</span></div>
             <div class="g-row"><span class="tri-legend-dot on"></span><span>On — random pool</span></div>
-            <div class="g-row"><span class="tri-legend-dot fixed"></span><span>Fixed rotation today</span></div>
+            <div class="g-row"><span class="tri-legend-dot fixed"></span><span>Fixed schedule today</span></div>
             <div class="g-row g-note">Click a task's checkbox to cycle through these.</div>
           </div>
           <div class="guide-col">
             <h4>On this page</h4>
-            <div class="g-row"><span class="rotation-hint-badge">🔁</span><span>Task has a fixed rotation (before its name)</span></div>
+            <div class="g-row"><span class="rotation-hint-badge">📅</span><span>Task has a fixed schedule (before its name)</span></div>
             <div class="g-row"><span class="lk-wrap"><svg class="lk-svg" viewBox="-2 -8 24 32" width="0.95em" height="1.25em" aria-hidden="true"><path d="M5 9 v-4 a5 5 0 0 1 10 0 v4" fill="none" stroke="#B7C0CC" stroke-width="2.8" stroke-linecap="round"/><rect x="0.6" y="9" width="19" height="13" rx="3.5" fill="#F5B83D" stroke="#C98A0B" stroke-width="1.2"/><circle cx="10" cy="14.6" r="2" fill="#6B4300"/><rect x="9.1" y="15" width="1.8" height="4.5" rx="0.9" fill="#6B4300"/></svg></span><span>Person is limited to certain tasks today (hover to see which)</span></div>
             <div class="g-row"><span class="lk-wrap"><svg class="lk-svg" viewBox="-8 -8 30 32" width="1.17em" height="1.25em" aria-hidden="true"><g transform="rotate(-28 5 9)"><path d="M5 12 V1.5 a5 5 0 0 1 10 0 v3" fill="none" stroke="#B7C0CC" stroke-width="2.8" stroke-linecap="round"/></g><rect x="0.6" y="9" width="19" height="13" rx="3.5" fill="#F5B83D" stroke="#C98A0B" stroke-width="1.2"/><circle cx="10" cy="14.6" r="2" fill="#6B4300"/><rect x="9.1" y="15" width="1.8" height="4.5" rx="0.9" fill="#6B4300"/></svg></span><span>Task limits were switched off for that assignment</span></div>
             <div class="g-row"><span class="g-warn">⚠</span><span>Warning: something didn't go by the rules</span></div>
@@ -671,6 +671,7 @@
 
 </div>
 
+<script src="site-config.js" onerror="this.remove()"></script>
 <script>
 /* =============================================================================
    PEOPLE, TASKS, TASK_COLORS, and FIXED_SCHEDULES are no longer hardcoded
@@ -690,8 +691,14 @@ let FIXED_SCHEDULES = {};
 // This is safe to be public -- it's just an address, not a secret. The
 // actual bot token lives server-side in the Worker's environment, never
 // here.
-// const WORKER_URL = "https://REPLACE-ME.workers.dev";
-const WORKER_URL = "https://task-assigner-telegram.mehra-co.workers.dev";
+// Set ONCE in site-config.js (never overwritten by updates). Fallback: a URL
+// remembered in this browser (?worker=https://... in the address bar saves it).
+const WORKER_URL = (() => {
+  const clean = u => (typeof u === "string" && /^https:\/\/\S+$/.test(u.trim())) ? u.trim().replace(/\/+$/, "") : "";
+  try { const q = clean(new URLSearchParams(location.search).get("worker")); if (q) localStorage.setItem("taWorkerUrl", q); } catch (e) {}
+  let saved = ""; try { saved = clean(localStorage.getItem("taWorkerUrl")); } catch (e) {}
+  return clean((window.TASK_ASSIGNER || {}).WORKER_URL) || saved || "https://REPLACE-ME.workers.dev";
+})();
 
 const DEFAULT_DARK_MODE = true;
 const CONFIG_STORAGE_KEY = "taskAssignerConfig";
@@ -990,8 +997,8 @@ function buildTaskList() {
     if (rotationPossibleToday) {
       hintBadge = document.createElement("span");
       hintBadge.className = "rotation-hint-badge";
-      hintBadge.textContent = "\u{1F501}";
-      hintBadge.title = "Fixed rotation is available for this task today -- click the checkbox twice to use it";
+      hintBadge.textContent = "\u{1F4C5}";
+      hintBadge.title = "Fixed schedule is available for this task today -- click the checkbox twice to use it";
     }
 
     const nameSpan = document.createElement("span");
@@ -1067,11 +1074,11 @@ function applyFixedRotationUI() {
       row.classList.toggle("rotation-live-ok", !!person);
 
       if (person) {
-        result.textContent = "\u{1F501} " + person;
+        result.textContent = "\u{1F4C5} " + person;
         result.classList.add("filled");
         if (color) result.style.color = color;
       } else {
-        result.textContent = "no rotation today — will assign randomly";
+        result.textContent = "no schedule today — will assign randomly";
         result.classList.remove("filled");
         result.style.color = "";
       }
@@ -1112,7 +1119,7 @@ function applyFixedRotationUI() {
       checkbox.checked = true;
       checkbox.disabled = true;
       row.classList.add("fixed-locked");
-      row.title = "Included today: part of the fixed rotation";
+      row.title = "Included today: part of the fixed schedule";
     } else if (checkbox.disabled) {
       // Was locked before, now unlocking -- restore their real preference
       checkbox.checked = fixedLockedPersonPriorState[p.name] ?? checkbox.checked;
@@ -1208,8 +1215,10 @@ function applyServerConfig(serverCfg) {
       if (r.enabled === false) continue;
       const on = r.days && r.days.mode === "custom" ? (r.days.weekdays || []).includes(wd) : auto.includes(wd);
       if (!on) continue;
-      const set = new Set(r.tasks || []);
-      LIMITS_MAP[r.person] = LIMITS_MAP[r.person] ? LIMITS_MAP[r.person].filter(t => set.has(t)) : [...set];
+      if (r.mode === "never" && !(r.tasks || []).length) continue;
+      const cur = LIMITS_MAP[r.person] || (LIMITS_MAP[r.person] = { only: null, never: [] });
+      if (r.mode === "never") (r.tasks || []).forEach(t => { if (!cur.never.includes(t)) cur.never.push(t); });
+      else { const set = new Set(r.tasks || []); cur.only = cur.only ? cur.only.filter(t => set.has(t)) : [...set]; }
     }
     LIMITS_PEOPLE = Object.keys(LIMITS_MAP);
     LIMITS_ON = ar.enabled === true && ar.applyToManual !== false;
@@ -1245,6 +1254,14 @@ let LIMITS_PEOPLE = [];
 let LIMITS_MAP = {};
 let LIMITS_ON = false;
 // Locks in front of the people whose limits apply to the assignment that Assign would make right now.
+// "Only: A, B" / "Never: C" text for a person's limit ({only, never}).
+function describeLimit(l) {
+  if (!l) return "";
+  const parts = [];
+  if (l.only) parts.push("Only: " + (l.only.length ? l.only.join(", ") : "nothing"));
+  if (l.never && l.never.length) parts.push("Never: " + l.never.join(", "));
+  return parts.join(" \u00b7 ");
+}
 function refreshPeopleLocks() {
   const cb = document.getElementById("respectLimitsCheck");
   const applies = LIMITS_ON && LIMITS_PEOPLE.length > 0 && (!LIMITS_BOX || !cb || cb.checked);
@@ -1254,7 +1271,7 @@ function refreshPeopleLocks() {
     const tasks = LIMITS_MAP[p.name];
     const show = applies && !!tasks;
     lk.style.display = show ? "" : "none";
-    lk.title = show ? "Limited today to: " + (tasks.length ? tasks.join(", ") : "nothing") : "";
+    lk.title = show ? "Limited today \u2014 " + describeLimit(tasks) : "";
   });
 }
 let TASK_MEMORY_ENABLED = false;
@@ -1519,7 +1536,7 @@ function buildTodayCard(record) {
   if (record.rotationFallbackTasks && record.rotationFallbackTasks.length > 0) {
     const warn = document.createElement("div");
     warn.className = "today-card-warning";
-    warn.textContent = "⚠ No fixed rotation set for today: " + record.rotationFallbackTasks.join(", ");
+    warn.textContent = "⚠ No fixed schedule set for today: " + record.rotationFallbackTasks.join(", ");
     card.appendChild(warn);
   }
 
@@ -1568,7 +1585,7 @@ function buildTodayCard(record) {
       lk.innerHTML = '<svg class="lk-svg" viewBox="-2 -8 24 32" width="0.95em" height="1.25em" aria-hidden="true"><path d="M5 9 v-4 a5 5 0 0 1 10 0 v4" fill="none" stroke="#B7C0CC" stroke-width="2.8" stroke-linecap="round"/><rect x="0.6" y="9" width="19" height="13" rx="3.5" fill="#F5B83D" stroke="#C98A0B" stroke-width="1.2"/><circle cx="10" cy="14.6" r="2" fill="#6B4300"/><rect x="9.1" y="15" width="1.8" height="4.5" rx="0.9" fill="#6B4300"/></svg>';
       lk.style.display = "inline-flex"; lk.style.marginLeft = "6px"; lk.style.verticalAlign = "middle";
       lk.style.cursor = "help";
-      lk.title = "Limited to: " + record.limited[person].join(", ");
+      lk.title = "Limited \u2014 " + describeLimit(record.limited[person]);
       personEl.appendChild(lk);
     }
     const sl = startLoadOf(record.fairness, record.historyDaysUsed, person);
@@ -1585,7 +1602,7 @@ function buildTodayCard(record) {
       row.className = "today-card-task";
       row.style.color = t.color || "inherit";
       row.innerHTML =
-        (t.fixed ? "🔁 " : "") +
+        (t.fixed ? "📅 " : "") +
         (t.icon ? esc(t.icon) + " " : "") +
         `<span>${esc(t.task)}</span>` +
         (typeof t.weight === "number" ? `<span class="weight">×${t.weight}</span>` : "");
@@ -1666,13 +1683,13 @@ function renderAssignment(assignment) {
   TASKS.forEach((t, i) => {
     const entry = byTask.get(t.name);
     if (entry) {
-      // A leading 🔁 marks a task that was actually covered by its fixed
+      // A leading 📅 marks a task that was actually covered by its fixed
       // rotation today (matches the same symbol used in the Telegram
       // card and next to each task's own rotation checkbox above) --
       // mirrors the server's `fixed` flag exactly, so a task that fell
       // back to a random pick (no schedule for today) correctly shows
       // with NO badge here, same as the server-side warning banner.
-      resultBoxes[i].textContent = (entry.fixed ? "\u{1F501} " : "") + entry.person;
+      resultBoxes[i].textContent = (entry.fixed ? "\u{1F4C5} " : "") + entry.person;
       resultBoxes[i].classList.add("filled");
       resultBoxes[i].classList.toggle("fixed-result", !!entry.fixed);
       const color = TASK_COLORS[t.name];
@@ -1687,7 +1704,7 @@ function renderRotationFallbackNotice(rotationFallbackTasks, ruleNotes) {
   const hasRules = ruleNotes && ruleNotes.length > 0;
   if (hasRot || hasRules) {
     el.textContent = [
-      hasRot ? "⚠ No fixed rotation set for today for: " + rotationFallbackTasks.join(", ") + " — assigned randomly instead." : "",
+      hasRot ? "⚠ No fixed schedule set for today for: " + rotationFallbackTasks.join(", ") + " — assigned randomly instead." : "",
       ...(hasRules ? ruleNotes.map(n => "⚠ " + n) : []),
     ].filter(Boolean).join("\n");
     el.style.whiteSpace = "pre-line";

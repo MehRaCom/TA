@@ -365,23 +365,23 @@
   </section>
 <section class="tab-pane" id="tab-rules" role="tabpanel" hidden>
 <div class="panel">
-    <h2>Fixed Rotation <span class="hint">per task, per weekday</span></h2>
+    <h2>Fixed Schedule <span class="hint">per task, per weekday</span></h2>
     <div id="fixedScheduleRows"></div>
     <details class="help"><summary>About this</summary><p class="subtitle" style="margin-top:10px;">
-      If a task's rotation is turned on but there's no schedule entry for today's weekday
+      If a task's fixed schedule is turned on but there's no schedule entry for today's weekday
       (or no schedule set at all), that task falls back to a normal random assignment for
       the day instead of being skipped -- the Telegram card shows a visible warning when
       this happens.
     </p></details>
   </div>
 <div class="panel">
-    <h2>Rotation warnings <span class="hint">automatic run</span></h2>
+    <h2>Schedule warnings <span class="hint">automatic run</span></h2>
     <label class="check">
       <input type="checkbox" id="warnOnAutomatedRotationFallbackInput">
-      Show the "no fixed rotation today" warning for the automated run
+      Show the "no fixed schedule today" warning for the automated run
     </label>
     <details class="help"><summary>About this</summary><p class="subtitle" style="margin-top:4px;">
-      When a task wants fixed rotation but today's schedule has no entry for it, the automated
+      When a task wants its fixed schedule but today's schedule has no entry for it, the automated
       (cron) run still falls back to a random assignment either way -- this only controls whether
       that fallback is called out with a warning. Turn it off to suppress it everywhere the
       automated run's result is shown: the Telegram image card/caption AND the website's
@@ -391,10 +391,10 @@
 
   </div>
 <div class="panel" id="rulesPanel">
-    <h2>Task Limits <span class="hint">a person can only do chosen tasks</span></h2>
+    <h2>Task Limits <span class="hint">allow or forbid tasks per person</span></h2>
     <label class="check"><input type="checkbox" id="rulesEnabled"> Enable task limits</label>
     <div id="rulesBody">
-      <details class="help"><summary>About this</summary><p class="subtitle">A person with an active limit is only given the tasks ticked for them, on the days the limit holds. People without a limit can get anything. If a person has several active limits, only tasks allowed by all of them count. A fixed rotation always wins over a limit.</p></details>
+      <details class="help"><summary>About this</summary><p class="subtitle">A limit either allows a person ONLY the ticked tasks ("can only do") or forbids them the ticked tasks ("can never do"), on the days the limit holds. People without a limit can get anything. If a person has several active limits, a task must pass all of them. A fixed schedule always wins over a limit.</p></details>
       <div id="rulesList"></div>
       <button type="button" id="addRuleBtn" class="add-btn">+ Add limit</button>
       <div style="margin-top:12px;">
@@ -481,6 +481,34 @@
 
   </section>
 <section class="tab-pane" id="tab-fairness" role="tabpanel" hidden>
+<div class="panel" id="stylePanel">
+    <h2>Assignment procedure <span class="hint">how each run is drawn</span></h2>
+    <details class="help"><summary>About this</summary><p class="subtitle" style="margin-bottom:10px;">
+      With task memory, people's starting loads are very close, so the classic procedure (heaviest task first, lowest
+      load wins) turned each person's load <b>rank</b> into a fixed task: someone who ranked last every day kept getting
+      small tasks and almost never the heavy ones. Two settings fix that. They apply to every run, with or without limits.
+    </p></details>
+    <div class="field">
+      <label for="styleRandomness">Randomness (Fair Draw)</label>
+      <select id="styleRandomness">
+        <option value="medium">Medium (recommended)</option>
+        <option value="high">High: more variety, looser single days</option>
+        <option value="low">Low: close to lowest-load-first</option>
+        <option value="off">Off: classic procedure</option>
+      </select>
+      <p class="subtitle" style="margin-top:4px;">Tasks come in a random order and each goes to someone drawn with odds that fall as their load rises. A safety step keeps the day's load gap within about half of the heaviest task (more at High).</p>
+    </div>
+    <div class="field" style="margin-top:10px;">
+      <label for="styleCoverage">Task coverage balancing</label>
+      <select id="styleCoverage">
+        <option value="medium">Medium (recommended)</option>
+        <option value="high">High: strongest push to rotate tasks</option>
+        <option value="low">Low</option>
+        <option value="off">Off</option>
+      </select>
+      <p class="subtitle" style="margin-top:4px;">A task becomes "cheaper" for people who did it less than the others in the last 30 days, so nobody goes weeks without a task type. Needs Task Memory (history) to be on.</p>
+    </div>
+</div>
 <div class="panel" id="tmPanel">
     <h2>Task Memory <span class="hint">fairness across days</span></h2>
     <details class="help"><summary>About this</summary><p class="subtitle" style="margin-bottom:10px;">
@@ -545,7 +573,7 @@
 
           <label class="check" style="margin-top:14px;">
             <input type="checkbox" id="tmFixedInput">
-            Count fixed-rotation assignments toward a person's load
+            Count fixed-schedule assignments toward a person's load
           </label>
         </div>
       </details>
@@ -666,6 +694,11 @@
       <label style="min-width:120px;">Card title text</label>
       <input type="text" id="cardTitleInput" class="name-field">
     </div>
+    <label class="check" style="margin-top:10px;">
+      <input type="checkbox" id="cardIconLegendInput">
+      Add a one-line icon guide at the bottom of the card
+    </label>
+    <p class="subtitle" style="margin-top:4px;">Only icons that appear on that card are explained (limited today, limits off, fixed schedule); nothing is added when none apply.</p>
   
   </div>
 <div class="panel">
@@ -721,13 +754,13 @@
     <details class="help"><summary>About this</summary><p class="subtitle" style="margin-top:4px;">
       Off (default): the website remembers each browser's last People/Task ticks. On: every visit
       starts with the people and tasks today's automatic run would use (default-ticked, present /
-      active today, with fixed rotation as configured). Only the ticks are affected; theme and
+      active today, with fixed schedules as configured). Only the ticks are affected; theme and
       history checkbox keep their own memory.
     </p></details>
     <h3 class="sub-h">Main page memory <span class="hint">what each visitor's browser keeps and restores on every load</span></h3>
     <details class="help"><summary>About this</summary><p class="subtitle" style="margin-top:0;">
       Ticked items are saved in the visitor's browser and come back on every visit or refresh.
-      Unticked items always start from the defaults set here. The people / tasks / rotation rows
+      Unticked items always start from the defaults set here. The people / tasks / schedule rows
       have no effect while "starts from today's automatic setup" above is on.
     </p></details>
     <div id="mpmList"></div>
@@ -736,9 +769,16 @@
 </section>
 </div>
 
+<script src="site-config.js" onerror="this.remove()"></script>
 <script>
-// const WORKER_URL = "https://REPLACE-ME.workers.dev";
-const WORKER_URL = "https://task-assigner-telegram.mehra-co.workers.dev";
+// Set ONCE in site-config.js (never overwritten by updates). Fallback: a URL
+// remembered in this browser (?worker=https://... in the address bar saves it).
+const WORKER_URL = (() => {
+  const clean = u => (typeof u === "string" && /^https:\/\/\S+$/.test(u.trim())) ? u.trim().replace(/\/+$/, "") : "";
+  try { const q = clean(new URLSearchParams(location.search).get("worker")); if (q) localStorage.setItem("taWorkerUrl", q); } catch (e) {}
+  let saved = ""; try { saved = clean(localStorage.getItem("taWorkerUrl")); } catch (e) {}
+  return clean((window.TASK_ASSIGNER || {}).WORKER_URL) || saved || "https://REPLACE-ME.workers.dev";
+})();
 const WEEKDAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 /* CAPTION-STYLE:BEGIN (copy of worker/caption-style.js, keep in sync) */
@@ -761,10 +801,27 @@ const CAPTION_CHOICES = {
   taskFont:       ["code", "plain", "italic"],
   notAssigned:    ["auto", "none", "names", "namesLoads"],
   method:         ["none", "short", "full"],
+  // "list": one block per person (the standard looks). "packed": the whole
+  // assignment on ONE line as initials + task codes. "icons": one line,
+  // initials + task icons. The compact layouts exist so the full assignment
+  // fits in a Telegram notification preview.
+  layout:         ["list", "packed", "icons"],
+  separator:      ["dot", "bar", "slash"],
 };
-const CAPTION_FLAGS = ["taskIcons", "rotationMarker", "weights", "loads", "quote", "sectionLines"];
+const CAPTION_FLAGS = ["taskIcons", "rotationMarker", "weights", "loads", "quote", "sectionLines", "decoderLine", "flagsLine"];
+// Values for options a preset does not mention.
+const BASE_OPTIONS = { layout: "list", separator: "dot", decoderLine: false, flagsLine: false };
 
-const CAPTION_PRESETS = [
+const PRESETS_RAW = [
+  { id: "compactLine", group: "compact", name: "Compact line", blurb: "Everything on one line: initials and short task codes. Fits a notification preview.",
+    options: { layout: "packed", separator: "dot", header: "none", divider: "none", spacing: "tight", personIcon: "none", personFont: "bold", taskFont: "plain",
+      taskIcons: false, rotationMarker: true, weights: false, loads: false, notAssigned: "names", method: "none", quote: false, sectionLines: false, decoderLine: true, flagsLine: false } },
+  { id: "compactIcons", group: "compact", name: "Compact icons", blurb: "One line of initials and task icons. Tasks that share an icon get a short code too.",
+    options: { layout: "icons", separator: "bar", header: "none", divider: "none", spacing: "tight", personIcon: "none", personFont: "bold", taskFont: "plain",
+      taskIcons: true, rotationMarker: true, weights: false, loads: false, notAssigned: "names", method: "none", quote: false, sectionLines: false, decoderLine: true, flagsLine: false } },
+  { id: "compactFlags", group: "compact", name: "Compact + flags", blurb: "The compact line, then a second line with only the flags that apply (\u{1F512} \u{1F4C5} \u26A0) and the time.",
+    options: { layout: "packed", separator: "dot", header: "none", divider: "none", spacing: "tight", personIcon: "none", personFont: "bold", taskFont: "plain",
+      taskIcons: false, rotationMarker: true, weights: false, loads: false, notAssigned: "names", method: "none", quote: false, sectionLines: false, decoderLine: true, flagsLine: true } },
   { id: "classic", name: "Classic", blurb: "Title and time, people in bold, tasks in monospace, one short method line.",
     options: { header: "full", divider: "none", spacing: "tight", personIcon: "person", personFont: "bold", taskFont: "code",
       taskIcons: true, rotationMarker: true, weights: false, loads: false, notAssigned: "auto", method: "short", quote: false, sectionLines: true } },
@@ -788,8 +845,10 @@ const CAPTION_PRESETS = [
       taskIcons: true, rotationMarker: true, weights: false, loads: false, notAssigned: "auto", method: "short", quote: false, sectionLines: false } },
 ];
 
+function presetOptions(id) { return { ...BASE_OPTIONS, ...captionPreset(id).options }; }
+const CAPTION_PRESETS = [...PRESETS_RAW.filter(p => !p.group), ...PRESETS_RAW.filter(p => p.group)];
 const DEFAULT_PRESET = "classic";
-function captionPreset(id) { return CAPTION_PRESETS.find(p => p.id === id) || CAPTION_PRESETS[0]; }
+function captionPreset(id) { return CAPTION_PRESETS.find(p => p.id === id) || CAPTION_PRESETS.find(p => p.id === DEFAULT_PRESET); }
 
 // {preset, options}: every option present, taken from the preset unless the
 // saved value is valid. Anything invalid falls back silently.
@@ -797,7 +856,7 @@ function normalizeCaptionStyle(raw) {
   const x = raw && typeof raw === "object" ? raw : {};
   const preset = captionPreset(typeof x.preset === "string" ? x.preset : DEFAULT_PRESET);
   const saved = x.options && typeof x.options === "object" ? x.options : {};
-  const options = { ...preset.options };
+  const options = { ...BASE_OPTIONS, ...preset.options };
   for (const k of Object.keys(CAPTION_CHOICES)) if (CAPTION_CHOICES[k].includes(saved[k])) options[k] = saved[k];
   for (const k of CAPTION_FLAGS) if (typeof saved[k] === "boolean") options[k] = saved[k];
   return { preset: preset.id, options };
@@ -833,17 +892,100 @@ function font(kind, text) {
   return text;
 }
 
+// ---- adaptive short codes -------------------------------------------------
+// People: initials of each word ("Hamidreza Z." -> HZ). Names that collide
+// get a longer first-word prefix until unique ("Mehdi T." -> MeT).
+function personCodes(names) {
+  const toks = names.map(n => String(n).split(/\s+/).filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean));
+  const k = names.map(() => 1);
+  const code = i => { const t = toks[i]; if (!t.length) return "?"; const first = t[0]; const head = first[0].toUpperCase() + first.slice(1, k[i]).toLowerCase(); return head + t.slice(1).map(x => x[0].toUpperCase()).join(""); };
+  for (let round = 0; round < 12; round++) {
+    const codes = names.map((_, i) => code(i));
+    const dup = codes.map((c, i) => codes.indexOf(c) !== i || codes.lastIndexOf(c) !== i);
+    let grew = false;
+    dup.forEach((d, i) => { if (d && toks[i].length && k[i] < toks[i][0].length) { k[i]++; grew = true; } });
+    if (!grew) break;
+  }
+  return names.map((_, i) => code(i));
+}
+// Tasks: initials for several words ("Morning Dishwashing" -> MD), the first
+// three letters for one word ("Mopping" -> Mop). Collisions grow a prefix.
+function taskCodes(names, avoid) {
+  avoid = avoid || [];
+  const toks = names.map(n => String(n).split(/\s+/).filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean));
+  const k = names.map(() => 1);
+  const code = i => { const t = toks[i]; if (!t.length) return "?"; if (t.length === 1) return t[0][0].toUpperCase() + t[0].slice(1, Math.max(3, k[i] + 2)).toLowerCase(); return t.map((x, j) => x[0].toUpperCase() + (j === 0 ? x.slice(1, k[i]).toLowerCase() : "")).join(""); };
+  for (let round = 0; round < 12; round++) {
+    const codes = names.map((_, i) => code(i));
+    let grew = false;
+    codes.forEach((c, i) => { if ((codes.indexOf(c) !== i || codes.lastIndexOf(c) !== i || avoid.includes(c)) && toks[i].length && k[i] < toks[i][0].length) { k[i]++; grew = true; } });
+    if (!grew) break;
+  }
+  return names.map((_, i) => code(i));
+}
+
+function buildCompact(data, o) {
+  const sep = { dot: " \u00B7 ", bar: " | ", slash: " / " }[o.separator] || " \u00B7 ";
+  const allPeople = [...data.groups.map(g => g.person), ...(data.considered || []).map(c => c.name)];
+  const pc = personCodes(allPeople), pcOf = new Map(allPeople.map((n, i) => [n, pc[i]]));
+  const taskNames = [...new Set(data.groups.flatMap(g => g.tasks.map(t => t.task)))];
+  const tc = taskCodes(taskNames, pc), tcOf = new Map(taskNames.map((n, i) => [n, tc[i]]));
+  const iconCount = new Map();
+  for (const g of data.groups) for (const t of g.tasks) iconCount.set(t.icon, (iconCount.get(t.icon) || 0) + 1);
+  const inlineFlags = !o.flagsLine;
+  const parts = data.groups.map(g => {
+    const code = font(o.personFont, esc(pcOf.get(g.person))) + (inlineFlags && g.limited ? "\u{1F512}" : "");
+    const ts = g.tasks.map(t => {
+      let x;
+      if (o.layout === "icons") x = t.icon ? (iconCount.get(t.icon) > 1 ? t.icon + esc(tcOf.get(t.task)) : t.icon) : esc(tcOf.get(t.task));
+      else x = esc(tcOf.get(t.task));
+      if (o.weights && typeof t.weight === "number") x += "\u00D7" + t.weight;
+      if (inlineFlags && o.rotationMarker && t.fixed) x += "\u{1F4C5}";
+      return o.layout === "packed" ? font(o.taskFont, x) : x;
+    });
+    return code + " " + ts.join(" ");
+  });
+  const out = [];
+  if (o.header === "full") out.push(`\u{1F4CB} <b>${esc(data.title)}</b>  \u2014  ${esc(data.timeStr)}, ${esc(data.dateStr)}`);
+  else if (o.header === "title") out.push(`\u{1F4CB} <b>${esc(data.title)}</b>`);
+  out.push(parts.join(sep));
+  if (o.notAssigned !== "none" && data.considered && data.considered.length) out.push(`\u{1F4A4} ${data.considered.map(c => esc(pcOf.get(c.name))).join(", ")}`);
+  if (o.flagsLine) {
+    const f = [];
+    for (const g of data.groups) if (g.limited) f.push("\u{1F512}" + esc(pcOf.get(g.person)));
+    if (o.rotationMarker) for (const g of data.groups) for (const t of g.tasks) if (t.fixed) f.push("\u{1F4C5}" + esc(tcOf.get(t.task)));
+    for (const w of data.warningTasks || []) f.push("\u26A0" + esc(tcOf.has(w) ? tcOf.get(w) : w));
+    if (data.limitsOff) f.push("\u{1F513}");
+    f.push(esc(data.timeStr));
+    out.push(f.join(" "));
+  } else {
+    if (data.warningTasks && data.warningTasks.length) out.push("\u26A0\uFE0F " + data.warningTasks.map(w => esc(tcOf.has(w) ? tcOf.get(w) : w)).join(", "));
+    if (data.limitsOff) out.push("\u{1F513}");
+  }
+  for (const n of data.notes || []) out.push(`<i>\u26A0\uFE0F ${esc(n)}</i>`);
+  const methodLine = o.method === "short" ? data.methodShort : o.method === "full" ? data.methodFull : null;
+  if (methodLine) out.push(`<i>${esc(methodLine)}</i>`);
+  if (o.decoderLine) {
+    const pk = data.groups.map(g => `${pcOf.get(g.person)} ${esc(g.person)}`);
+    const tk = taskNames.map(n => `${tcOf.get(n)} ${esc(n)}`);
+    out.push(`<i>\u{1F464} ${pk.join(" \u00B7 ")}</i>`);
+    out.push(`<i>\u{1F4CB} ${tk.join(" \u00B7 ")}</i>`);
+  }
+  return out.join("\n");
+}
+
 /**
  * data: {
  *   title, timeStr, dateStr,
  *   groups: [{ person, load|null, tasks: [{ task, icon, weight, fixed }] }],
  *   considered: [{ name, load|null }],
- *   warningTasks: [names],           // fixed-rotation tasks with no one set today
+ *   warningTasks: [names],           // fixed-schedule tasks with no one set today
  *   methodShort, methodFull: string|null   // complete lines, any emoji included
  * }
  */
 function buildCaptionFromStyle(data, style) {
   const o = normalizeCaptionStyle(style).options;
+  if (o.layout === "packed" || o.layout === "icons") return buildCompact(data, o);
   const head = [];
   if (o.header === "full") head.push(`\u{1F4CB} <b>${esc(data.title)}</b>  —  ${esc(data.timeStr)}, ${esc(data.dateStr)}`);
   else if (o.header === "title") head.push(`\u{1F4CB} <b>${esc(data.title)}</b>`);
@@ -859,7 +1001,7 @@ function buildCaptionFromStyle(data, style) {
     for (const t of g.tasks) {
       const ic = o.taskIcons ? `${t.icon ? t.icon : "•"} ` : "";
       const w = o.weights && typeof t.weight === "number" ? ` ×${t.weight}` : "";
-      const r = o.rotationMarker && t.fixed ? " \u{1F501}" : "";
+      const r = o.rotationMarker && t.fixed ? " \u{1F4C5}" : "";
       body.push(font(o.taskFont, `${ic}${esc(t.task)}${w}${r}`));
     }
   });
@@ -876,7 +1018,7 @@ function buildCaptionFromStyle(data, style) {
     info.push(`<i>\u{1F4A4} Not assigned: ${names.join(", ")}</i>`);
   }
   if (data.warningTasks && data.warningTasks.length > 0) {
-    info.push(`<i>\u26A0\uFE0F No rotation set today: ${esc(data.warningTasks.join(", "))}</i>`);
+    info.push(`<i>\u26A0\uFE0F No schedule set today: ${esc(data.warningTasks.join(", "))}</i>`);
   }
   if (data.limitsOff) info.push("<i>\u{1F513}</i>");
   for (const n of data.notes || []) info.push(`<i>\u26A0\uFE0F ${esc(n)}</i>`);
@@ -894,7 +1036,7 @@ function buildCaptionFromStyle(data, style) {
   return sections.join(o.spacing === "airy" ? "\n\n" : "\n");
 }
 
-return { CAPTION_CHOICES, CAPTION_FLAGS, CAPTION_PRESETS, captionPreset, normalizeCaptionStyle, buildCaptionFromStyle };
+return { CAPTION_CHOICES, CAPTION_FLAGS, CAPTION_PRESETS, captionPreset, presetOptions, normalizeCaptionStyle, buildCaptionFromStyle, personCodes, taskCodes };
 })();
 /* CAPTION-STYLE:END */
 
@@ -904,6 +1046,7 @@ const DEFAULT_APPEARANCE = {
   photoSilent: false,
   captionSilent: false,
   warnOnAutomatedRotationFallback: true,
+  cardIconLegend: true,
   mainPageStartFromAutomatic: false,
   captionStyle: CS.normalizeCaptionStyle(null),
   mainPageRemember: { theme: true, people: true, tasks: true, rotation: true, history: true, method: false, limits: false },
@@ -913,7 +1056,7 @@ const MPM_ITEMS = [
   ["theme", "Light / dark theme", "Otherwise the page opens in its default theme."],
   ["people", "Which people are ticked", "Otherwise the default-ticked people."],
   ["tasks", "Which tasks are ticked", "Otherwise the default-ticked tasks."],
-  ["rotation", "Fixed-rotation choice per task", "Otherwise each task's automatic-run rotation setting."],
+  ["rotation", "Fixed-schedule choice per task", "Otherwise each task's automatic-run schedule setting."],
   // history / method / limits are managed in "Visitor options" above.
 ];
 // ---- Caption style ----
@@ -926,8 +1069,10 @@ const CAP_LABELS = {
   taskFont: ["Task font", { code: "Monospace", plain: "Plain", italic: "Italic" }],
   notAssigned: ["Not-assigned line", { auto: "Auto (only when no method line)", none: "Hidden", names: "Names", namesLoads: "Names + starting loads" }],
   method: ["Method line", { none: "None", short: "Short (name + main setting)", full: "Full (all settings)" }],
+  layout: ["Layout", { list: "List: a block per person", packed: "Compact: one line, initials + task codes", icons: "Compact: one line, initials + task icons" }],
+  separator: ["Compact: separator between people", { dot: "\u00B7 dot", bar: "| bar", slash: "/ slash" }],
 };
-const CAP_FLAG_LABELS = { taskIcons: "Task icons", rotationMarker: "\u{1F501} marker on fixed-rotation tasks", weights: "Task weights (\u00D7n)", loads: "Starting loads beside names", quote: "Wrap the assignment in a quote block", sectionLines: "Thin lines between the sections (people / not assigned / method)" };
+const CAP_FLAG_LABELS = { taskIcons: "Task icons", rotationMarker: "\u{1F4C5} marker on fixed-schedule tasks", weights: "Task weights (\u00D7n)", loads: "Starting loads beside names", quote: "Wrap the assignment in a quote block", sectionLines: "Thin lines between the sections (people / not assigned / method)", decoderLine: "Compact: decoder lines (initials and codes spelled out, visible when the message is opened)", flagsLine: "Compact: flags on a second line (\u{1F512} \u{1F4C5} \u26A0 + time) instead of inline" };
 function capSampleData() {
   const ppl = (state.people || []).map(p => p.name).filter(Boolean);
   const names = ppl.length >= 4 ? ppl.slice(0, 4) : ["Ava", "Ben", "Cara", "Dev"];
@@ -944,7 +1089,7 @@ function capSampleData() {
 }
 function capCurrent() { return CS.normalizeCaptionStyle(state.appearance.captionStyle); }
 function capIsCustom(cur) {
-  const base = CS.captionPreset(cur.preset).options;
+  const base = CS.presetOptions(cur.preset);
   return Object.keys(base).some(k => base[k] !== cur.options[k]);
 }
 function renderCaptionStyle() {
@@ -954,19 +1099,28 @@ function renderCaptionStyle() {
   const custom = capIsCustom(cur);
   const grid = document.getElementById("capStyleGrid");
   grid.innerHTML = "";
+  let lastGroup = null;
   CS.CAPTION_PRESETS.forEach((pr) => {
+    const grp = pr.group || "standard";
+    if (grp !== lastGroup) {
+      lastGroup = grp;
+      const gh = document.createElement("div"); gh.className = "cap-group";
+      gh.style.cssText = "grid-column:1/-1;font-size:0.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:6px;";
+      gh.textContent = grp === "compact" ? "Compact \u2014 whole assignment fits the notification preview" : "Standard";
+      grid.appendChild(gh);
+    }
     const sel = pr.id === cur.preset;
     const card = document.createElement("label");
     card.className = "cap-card" + (sel ? " sel" : "");
     card.dataset.preset = pr.id;
     const radio = document.createElement("input");
     radio.type = "radio"; radio.name = "capPreset"; radio.value = pr.id; radio.checked = sel;
-    radio.onchange = () => { if (radio.checked) { state.appearance.captionStyle = { preset: pr.id, options: { ...pr.options } }; renderCaptionStyle(); } };
+    radio.onchange = () => { if (radio.checked) { state.appearance.captionStyle = { preset: pr.id, options: CS.presetOptions(pr.id) }; renderCaptionStyle(); } };
     const h = document.createElement("h4"); h.textContent = pr.name;
     if (sel) { const b = document.createElement("span"); b.className = "tm-badge"; b.textContent = custom ? "Customized" : "Selected"; h.appendChild(b); }
     const p = document.createElement("p"); p.textContent = pr.blurb;
     const bubble = document.createElement("div"); bubble.className = "tg-bubble";
-    bubble.innerHTML = CS.buildCaptionFromStyle(data, sel ? cur : { preset: pr.id, options: pr.options });
+    bubble.innerHTML = CS.buildCaptionFromStyle(data, sel ? cur : { preset: pr.id, options: CS.presetOptions(pr.id) });
     card.append(radio, h, p, bubble);
     grid.appendChild(card);
   });
@@ -989,7 +1143,7 @@ function renderCaptionStyle() {
     l.append(cb, CAP_FLAG_LABELS[k]); opts.appendChild(l);
   });
   document.getElementById("capCustomNote").textContent = custom ? " Based on \u201C" + CS.captionPreset(cur.preset).name + "\u201D with your changes." : "";
-  document.getElementById("capResetBtn").onclick = () => { state.appearance.captionStyle = { preset: cur.preset, options: { ...CS.captionPreset(cur.preset).options } }; renderCaptionStyle(); };
+  document.getElementById("capResetBtn").onclick = () => { state.appearance.captionStyle = { preset: cur.preset, options: CS.presetOptions(cur.preset) }; renderCaptionStyle(); };
 }
 
 function renderVisitorOptions() {
@@ -1376,7 +1530,7 @@ function pruneAdminSchedules(announce) {
   }
   if (removed.length) {
     renderFixedSchedules();
-    if (announce) setStatus("Removed from fixed rotation because they're absent that day: " + removed.join(", ") + ". Save to apply.", "info");
+    if (announce) setStatus("Removed from the fixed schedule because they're absent that day: " + removed.join(", ") + ". Save to apply.", "info");
   }
   return removed;
 }
@@ -1405,7 +1559,7 @@ function renderFixedSchedules() {
     block.appendChild(label);
     const refreshSum = () => {
       const n = Object.keys(state.fixedSchedules[t.name] || {}).length;
-      sumEl.textContent = n ? (t.useInAutomatedRotation ? "rotation on" : "rotation off") + " \u00B7 " + n + "/7 days set" : "no rotation";
+      sumEl.textContent = n ? (t.useInAutomatedRotation ? "schedule on" : "schedule off") + " \u00B7 " + n + "/7 days set" : "no schedule";
     };
 
     const autoLabel = document.createElement("label");
@@ -1416,7 +1570,7 @@ function renderFixedSchedules() {
     autoCb.checked = t.useInAutomatedRotation === true; // default false (opt-in), matches config.js
     autoCb.addEventListener("change", () => { t.useInAutomatedRotation = autoCb.checked; updateGapNote(); });
     autoLabel.appendChild(autoCb);
-    autoLabel.appendChild(document.createTextNode("Use this rotation for the automatic (cron) run"));
+    autoLabel.appendChild(document.createTextNode("Use this fixed schedule for the automatic (cron) run"));
     block.appendChild(autoLabel);
 
     const grid = document.createElement("div");
@@ -1447,7 +1601,7 @@ function renderFixedSchedules() {
         gapNote.textContent = "";
       } else {
         gapNote.textContent =
-          "⚠ No rotation person set for: " + missing.join(", ") +
+          "⚠ No scheduled person set for: " + missing.join(", ") +
           " — on those days, the automated run falls back to a normal random pick for this task, with a warning shown on the Telegram card.";
       }
     }
@@ -1617,7 +1771,7 @@ const TM_PARAMS = {
 const TM_METHODS = [
   { id: "none", name: "No memory", tag: "Every day is judged on its own.",
     how: "Starting loads are all zero, so each day's tasks are simply spread as evenly as possible. History is still recorded for when you want it.",
-    pick: "You want no coupling between days, or you rely on fixed rotation alone.",
+    pick: "You want no coupling between days, or you rely on fixed schedules alone.",
     watch: "Whoever shows up most carries the most; totals drift far apart over time.", params: [], uses: [] },
   { id: "tally", name: "The Tally", tag: "Everyone ends up with the same total.",
     how: "Each remembered day adds that person's normalized load to their starting score, scaled to today's weights. Someone who carried a lot recently starts high and gets less. Combine (sum / average) and absent-day handling are set below.",
@@ -1945,7 +2099,7 @@ function tmMethodLine() {
 async function tmCompare() {
   const out = document.getElementById("tmCompareOut");
   const password = document.getElementById("passwordInput").value;
-  if (WORKER_URL.includes("REPLACE-ME")) { out.textContent = "Set WORKER_URL in admin.html first."; return; }
+  if (WORKER_URL.includes("REPLACE-ME")) { out.textContent = "Set WORKER_URL in site-config.js first."; return; }
   if (!password) { out.textContent = "Enter the admin password in the Save panel first."; return; }
   out.textContent = "Computing…";
   try {
@@ -2026,7 +2180,7 @@ function renderHolidays() {
 async function holTest() {
   const password = document.getElementById("passwordInput").value;
   const out = document.getElementById("holTestOut");
-  if (WORKER_URL.includes("REPLACE-ME")) { out.textContent = "Set WORKER_URL in admin.html first."; return; }
+  if (WORKER_URL.includes("REPLACE-ME")) { out.textContent = "Set WORKER_URL in site-config.js first."; return; }
   if (!password) { out.textContent = "Enter the admin password in the Save panel first."; return; }
   out.textContent = "Asking the service…";
   try {
@@ -2049,7 +2203,7 @@ document.addEventListener("DOMContentLoaded", () => {
 async function tmExport() {
   const password = document.getElementById("passwordInput").value;
   const out = document.getElementById("tmCompareOut");
-  if (WORKER_URL.includes("REPLACE-ME")) { out.textContent = "Set WORKER_URL in admin.html first."; return; }
+  if (WORKER_URL.includes("REPLACE-ME")) { out.textContent = "Set WORKER_URL in site-config.js first."; return; }
   if (!password) { out.textContent = "Enter the admin password in the Save panel first."; return; }
   try {
     const resp = await fetch(WORKER_URL + "/history", { headers: { Authorization: "Bearer " + password } });
@@ -2353,6 +2507,9 @@ function renderRules() {
   document.getElementById("rulesManualBox").checked = ar.allowManualCheckbox !== false;
   document.getElementById("rulesManualBox").disabled = ar.applyToManual === false;
   document.getElementById("rulesNoEligible").value = ar.onNoEligible || "fallback";
+  const st = state.assignmentStyle || (state.assignmentStyle = { randomness: "medium", coverage: "medium" });
+  document.getElementById("styleRandomness").value = st.randomness || "medium";
+  document.getElementById("styleCoverage").value = st.coverage || "medium";
   const list = document.getElementById("rulesList");
   list.innerHTML = "";
   ar.rules.forEach((r, i) => {
@@ -2369,13 +2526,17 @@ function renderRules() {
     const onCb = document.createElement("input"); onCb.type = "checkbox"; onCb.checked = r.enabled !== false;
     onCb.addEventListener("change", () => { r.enabled = onCb.checked; renderRulesWarnings(); });
     on.appendChild(onCb); on.appendChild(document.createTextNode(" active"));
+    const kind = document.createElement("select");
+    [["only", "can only do"], ["never", "can never do"]].forEach(([v, l]) => { const o = document.createElement("option"); o.value = v; o.textContent = l; kind.appendChild(o); });
+    kind.value = r.mode === "never" ? "never" : "only";
+    kind.addEventListener("change", () => { r.mode = kind.value; renderRules(); });
     const mode = document.createElement("select");
     [["automatic", "on the automatic run days"], ["custom", "on custom days"]].forEach(([v, l]) => { const o = document.createElement("option"); o.value = v; o.textContent = l; mode.appendChild(o); });
     mode.value = r.days.mode;
     mode.addEventListener("change", () => { r.days.mode = mode.value; if (mode.value === "custom" && !r.days.weekdays.length) r.days.weekdays = (state.automatedRunDays || []).slice(); renderRules(); });
     const del = document.createElement("button"); del.type = "button"; del.className = "remove-btn"; del.textContent = "Remove";
     del.addEventListener("click", () => { ar.rules.splice(i, 1); renderRules(); });
-    head.append("Only tasks for", sel, mode, on, del);
+    head.append(sel, kind, "these tasks,", mode, on, del);
     box.appendChild(head);
     if (r.days.mode === "custom") {
       const row = document.createElement("div"); row.className = "presence-row";
@@ -2413,7 +2574,7 @@ function renderRulesWarnings() {
   const msgs = [];
   if (ar.enabled) {
     for (const r of ar.rules) {
-      if (r.enabled !== false && r.tasks.length === 0) msgs.push(`${r.person} has a limit with no tasks ticked — they would never get anything on its days.`);
+      if (r.enabled !== false && r.tasks.length === 0) msgs.push(r.mode === "never" ? `The “never” limit for ${r.person} has no tasks ticked — it has no effect.` : `${r.person} has an “only” limit with no tasks ticked — they would never get anything on its days.`);
       if (r.enabled !== false && r.days.mode === "custom" && r.days.weekdays.length === 0) msgs.push(`A limit for ${r.person} has no days selected — it never applies.`);
       if (r.enabled !== false && r.days.mode === "automatic" && !(state.automatedRunDays || []).length) msgs.push(`A limit for ${r.person} follows the automatic run days, but none are set.`);
     }
@@ -2421,15 +2582,19 @@ function renderRulesWarnings() {
       const allowed = new Map();
       for (const r of ar.rules) {
         if (r.enabled === false || !ruleDays(r).includes(day)) continue;
-        const set = new Set(r.tasks), prev = allowed.get(r.person);
-        allowed.set(r.person, prev ? new Set([...prev].filter(t => set.has(t))) : set);
+        if (r.mode === "never" && !r.tasks.length) continue;
+        const cur = allowed.get(r.person) || { only: null, never: new Set() };
+        if (r.mode === "never") r.tasks.forEach(t => cur.never.add(t));
+        else { const set = new Set(r.tasks); cur.only = cur.only ? new Set([...cur.only].filter(t => set.has(t))) : set; }
+        allowed.set(r.person, cur);
       }
+      const can = (p, t) => { const l = allowed.get(p); return !l || ((!l.only || l.only.has(t)) && !l.never.has(t)); };
       if (!allowed.size) continue;
       const present = state.people.filter(p => p.defaultEnabled !== false && (!p.presenceDays || p.presenceDays.includes(day)));
       for (const t of state.tasks) {
         if (t.enabled === false || (t.activeDays && !t.activeDays.includes(day))) continue;
         if (state.fixedSchedules[t.name] && state.fixedSchedules[t.name][day]) continue;
-        if (present.length && !present.some(p => !allowed.has(p.name) || allowed.get(p.name).has(t.name))) {
+        if (present.length && !present.some(p => can(p.name, t.name))) {
           msgs.push(`${day}: nobody present is allowed to do “${t.name}”.`);
         }
       }
@@ -2443,9 +2608,11 @@ function initRules() {
   document.getElementById("rulesManual").addEventListener("change", e => { ar().applyToManual = e.target.checked; renderRules(); renderVisitorOptions(); });
   document.getElementById("rulesManualBox").addEventListener("change", e => { ar().allowManualCheckbox = e.target.checked; });
   document.getElementById("rulesNoEligible").addEventListener("change", e => { ar().onNoEligible = e.target.value; });
+  document.getElementById("styleRandomness").addEventListener("change", e => { state.assignmentStyle.randomness = e.target.value; });
+  document.getElementById("styleCoverage").addEventListener("change", e => { state.assignmentStyle.coverage = e.target.value; });
   document.getElementById("addRuleBtn").addEventListener("click", () => {
     if (!state.people.length) return;
-    ar().rules.push({ person: state.people[0].name, tasks: [], days: { mode: "automatic", weekdays: [] }, enabled: true });
+    ar().rules.push({ person: state.people[0].name, mode: "only", tasks: [], days: { mode: "automatic", weekdays: [] }, enabled: true });
     renderRules();
   });
 }
@@ -2458,6 +2625,7 @@ function renderAll() {
   renderRules();
   document.getElementById("cardTitleInput").value = state.appearance.cardTitle || "Task Assignment";
   renderCaptionModeOptions();
+  document.getElementById("cardIconLegendInput").checked = state.appearance.cardIconLegend !== false;
   document.getElementById("photoSilentInput").checked = !!state.appearance.photoSilent;
   document.getElementById("captionSilentInput").checked = !!state.appearance.captionSilent;
   document.getElementById("warnOnAutomatedRotationFallbackInput").checked =
@@ -2478,7 +2646,7 @@ async function loadConfig() {
   // from the template. Catch that case specifically with a clear message
   // instead of letting it fall through to the generic network-error text.
   if (WORKER_URL.includes("REPLACE-ME")) {
-    setStatus("Set WORKER_URL in admin.html first (see README).", "err");
+    setStatus("Set WORKER_URL in site-config.js first (see README).", "err");
     return;
   }
   setStatus("Loading current config…", "info");
@@ -2498,6 +2666,7 @@ async function loadConfig() {
       taskMemory: mergeTaskMemory(cfg.taskMemory),
       holidays: { ...DEFAULT_HOLIDAYS, ...(cfg.holidays || {}) },
       assignmentRules: { enabled: false, applyToManual: true, allowManualCheckbox: true, onNoEligible: "fallback", ...(cfg.assignmentRules || {}), rules: (cfg.assignmentRules && cfg.assignmentRules.rules) || [] },
+      assignmentStyle: { randomness: "medium", coverage: "medium", ...(cfg.assignmentStyle || {}) },
     };
     renderAll();
     setStatus("Loaded current config.", "ok");
@@ -2508,7 +2677,7 @@ async function loadConfig() {
 
 async function saveConfigToServer() {
   if (WORKER_URL.includes("REPLACE-ME")) {
-    setStatus("Set WORKER_URL in admin.html first (see README).", "err");
+    setStatus("Set WORKER_URL in site-config.js first (see README).", "err");
     return;
   }
   const password = document.getElementById("passwordInput").value;
@@ -2536,6 +2705,7 @@ async function saveConfigToServer() {
     appearance: {
       cardTitle: document.getElementById("cardTitleInput").value || "Task Assignment",
       captionMode: state.appearance.captionMode || DEFAULT_APPEARANCE.captionMode,
+      cardIconLegend: document.getElementById("cardIconLegendInput").checked,
       photoSilent: document.getElementById("photoSilentInput").checked,
       captionSilent: document.getElementById("captionSilentInput").checked,
       warnOnAutomatedRotationFallback: document.getElementById("warnOnAutomatedRotationFallbackInput").checked,
@@ -2547,6 +2717,7 @@ async function saveConfigToServer() {
     automatedRunDays: state.automatedRunDays || WEEKDAYS.slice(0, 5),
     holidays: readHolidays(),
     assignmentRules: state.assignmentRules,
+    assignmentStyle: state.assignmentStyle,
     taskMemory: { ...state.taskMemory, indicatorEmoji: state.taskMemory.indicatorEmoji.trim() || DEFAULT_TASK_MEMORY.indicatorEmoji },
   };
 
