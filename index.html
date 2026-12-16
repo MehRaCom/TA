@@ -547,6 +547,20 @@
   .method-box b { color: var(--text, inherit); }
   .method-box .chip { display: inline-block; font: 500 0.72rem var(--font-mono, monospace); border: 1px solid #6fc3b2; background: rgba(111,195,178,.15); border-radius: 999px; padding: 1px 9px; margin: 0 4px; color: inherit; }
   .method-box select { font: inherit; font-size: 0.82rem; margin-left: 4px; padding: 2px 6px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: inherit; }
+  .draw-box { margin: 10px 0 0; border: 1px solid var(--border); border-radius: 12px; font-size: 0.82rem; color: var(--muted); }
+  .draw-box > summary { cursor: pointer; padding: 8px 12px; font-weight: 600; color: var(--text, inherit); }
+  .draw-box .draw-body { padding: 0 12px 10px; line-height: 1.5; }
+  .draw-sum { margin: 0 0 8px; }
+  .draw-row { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) 64px; gap: 4px 10px; align-items: center; padding: 5px 0; border-top: 1px dashed var(--border); }
+  .draw-row .t { color: var(--text, inherit); font-weight: 600; overflow-wrap: anywhere; }
+  .draw-row .w { font: 500 0.72rem var(--font-mono, monospace); opacity: .7; margin-left: 4px; }
+  .draw-row .sub { grid-column: 1 / -1; font-size: 0.76rem; }
+  .draw-bar { height: 7px; border-radius: 4px; background: rgba(127,127,127,.2); overflow: hidden; }
+  .draw-bar i { display: block; height: 100%; background: #4aa595; }
+  .draw-row.up .draw-bar i { background: #e0a030; }
+  .draw-tag.bal { border-color: #9aa7ff; color: #6f7fe0; }
+  .draw-tag { display: inline-block; font: 600 0.68rem var(--font-mono, monospace); border-radius: 999px; padding: 0 7px; border: 1px solid #e0a030; color: #b07810; margin-left: 4px; }
+  .draw-help { margin: 8px 0 0; font-size: 0.76rem; opacity: .85; }
   .method-box.warn { border-color: #ef5350; background: rgba(239,83,80,.08); }
   .method-box a { color: #4aa595; }
   .today-start-chip { margin-left: 8px; font: 500 0.7rem var(--font-mono, monospace); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
@@ -646,6 +660,7 @@
       <span class="opt-tag" id="historyTag"></span>
     </label>
     <div class="method-box" id="methodBox" style="display:none;"></div>
+    <details class="draw-box" id="drawBox" style="display:none;"></details>
     <label class="opt-row" id="limitsCheckWrap" style="display:none;">
       <input type="checkbox" id="respectLimitsCheck" checked>
       <span class="opt-text">
@@ -1304,6 +1319,37 @@ function startLoadsText(fx, daysUsed) {
   const parts = Object.entries(fx.startLoads || {}).map(([n, v]) => n + " " + v);
   return parts.length ? "Start loads: " + parts.join(" · ") : null;
 }
+// "How was this drawn?" -- per task: who got it, their start load and its rank,
+// the odds the draw gave them, and who the classic lowest-load rule would have
+// picked, so a task going against the starting loads is explained, not a mystery.
+function drawHtml(d) {
+  if (!d || !d.entries || !d.entries.length) return "";
+  const esc = (t) => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const n = d.entries.length, same = d.sameAsClassic || 0;
+  let h = '<div class="draw-sum"><b>' + same + ' of ' + n + '</b> drawn tasks went to the person the classic “lowest load first” rule would pick; <b>' + (n - same) + '</b> went elsewhere by the draw or by task history.';
+  if (typeof d.lockIn === "number") h += ' Load-order match: <b>' + (d.lockIn > 0 ? "+" : "") + d.lockIn.toFixed(2) + '</b>.';
+  h += "</div>";
+  d.entries.forEach((e) => {
+    const up = e.person !== e.classic;
+    const pct = e.odds == null ? null : Math.round(e.odds * 100);
+    h += '<div class="draw-row' + (up ? " up" : "") + '"><div><span class="t">' + esc(e.task) + '</span><span class="w">w' + e.weight + '</span> → <b>' + esc(e.person) + '</b>' +
+      (e.kind === "bal" ? '<span class="draw-tag bal">moved</span>' : up ? '<span class="draw-tag">not the classic pick</span>' : "") + '</div>' +
+      '<div class="draw-bar" title="Chance the draw gave this person"><i style="width:' + (pct == null ? 0 : Math.max(pct, 3)) + '%"></i></div>' +
+      '<div>' + (pct == null ? "moved" : pct + "% odds") + '</div>' +
+      '<div class="sub">Start load ' + e.startLoad + ' (' + (e.startRank === 1 ? "lightest" : e.startRank === e.of ? "heaviest" : "#" + e.startRank) + ' of ' + e.of + ' allowed)' +
+      (e.note ? ' · ' + esc(e.note) : "") + '</div></div>';
+  });
+  h += '<div class="draw-help">Load-order match: −1 means the heaviest tasks always went to the people with the lightest start load (the old pattern); 0 means start load and task weight are unrelated; positive means heavy tasks went to people who were already heavy. Odds are the chance the draw gave that person at that moment.</div>';
+  return h;
+}
+function renderDrawBox(d) {
+  const box = document.getElementById("drawBox");
+  if (!box) return;
+  const h = drawHtml(d);
+  if (!h) { box.style.display = "none"; box.innerHTML = ""; return; }
+  box.innerHTML = '<summary>How was this drawn?</summary><div class="draw-body">' + h + "</div>";
+  box.style.display = "";
+}
 // The "Method in use" box under the Assign button. `fx` is the method a real
 // assignment used (after Assign); otherwise the configured one for today.
 function renderMethodBox(fx, daysUsed) {
@@ -1453,7 +1499,7 @@ async function init() {
   assignBtn.disabled = true;
 
   if (WORKER_URL.includes("REPLACE-ME")) {
-    setStatus("Set WORKER_URL in index.html first (see README).", "err");
+    setStatus("Set WORKER_URL in site-config.js first (see README).", "err");
     return;
   }
 
@@ -1569,6 +1615,13 @@ function buildTodayCard(record) {
     n.textContent = t;
     card.appendChild(n);
   });
+
+  if (record.draw && record.draw.entries && record.draw.entries.length) {
+    const dd = document.createElement("details");
+    dd.className = "draw-box";
+    dd.innerHTML = '<summary>How was this drawn?</summary><div class="draw-body">' + drawHtml(record.draw) + "</div>";
+    card.appendChild(dd);
+  }
 
   const byPerson = new Map();
   (record.assignment || []).forEach((a) => {
@@ -1801,7 +1854,7 @@ async function callAssignEndpoint(forceNotify) {
     return null;
   }
   if (WORKER_URL.includes("REPLACE-ME")) {
-    setStatus("Set WORKER_URL in index.html first (see README).", "err");
+    setStatus("Set WORKER_URL in site-config.js first (see README).", "err");
     return null;
   }
 
@@ -1845,6 +1898,7 @@ async function onAssignClicked() {
     lastServerResult = data;
     renderAssignment(data.assignment);
     renderMethodBox(data.fairness && websiteIndicatorOn() ? data.fairness : null, data.historyDaysUsed || 0);
+    renderDrawBox(data.draw);
     applyManualRotationFallbackResult(data.rotationFallbackTasks, fixedSnapshot, data.ruleNotes);
     loadTodaySlider();
 

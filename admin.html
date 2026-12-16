@@ -508,6 +508,11 @@
       </select>
       <p class="subtitle" style="margin-top:4px;">A task becomes "cheaper" for people who did it less than the others in the last 30 days, so nobody goes weeks without a task type. Needs Task Memory (history) to be on.</p>
     </div>
+    <label class="check" style="margin-top:12px;">
+      <input type="checkbox" id="styleIdleGuard">
+      Idle guard: nobody sits out while someone with a heavier start load has two or more tasks
+    </label>
+    <p class="subtitle" style="margin-top:4px;">Off by default. Only matters on days with more people present than tasks. When on, a task is moved to the person sitting out if their start load is lighter than the holder's. Only used together with Randomness (not Off).</p>
 </div>
 <div class="panel" id="tmPanel">
     <h2>Task Memory <span class="hint">fairness across days</span></h2>
@@ -699,6 +704,11 @@
       Add a one-line icon guide at the bottom of the card
     </label>
     <p class="subtitle" style="margin-top:4px;">Only icons that appear on that card are explained (limited today, limits off, fixed schedule); nothing is added when none apply.</p>
+    <label class="check" style="margin-top:10px;">
+      <input type="checkbox" id="cardDrawInfoInput">
+      Show draw odds on the card (Fair Draw)
+    </label>
+    <p class="subtitle" style="margin-top:4px;">A small pill on each drawn task shows the chance the draw gave that person (amber = it went against the start loads), with a two-line key at the bottom: how many tasks matched the classic lowest-load rule and the load match (&minus;1 = heaviest tasks always to the lightest-start people). Adds about 66px of height.</p>
   
   </div>
 <div class="panel">
@@ -1047,6 +1057,7 @@ const DEFAULT_APPEARANCE = {
   captionSilent: false,
   warnOnAutomatedRotationFallback: true,
   cardIconLegend: true,
+  cardDrawInfo: true,
   mainPageStartFromAutomatic: false,
   captionStyle: CS.normalizeCaptionStyle(null),
   mainPageRemember: { theme: true, people: true, tasks: true, rotation: true, history: true, method: false, limits: false },
@@ -2507,9 +2518,10 @@ function renderRules() {
   document.getElementById("rulesManualBox").checked = ar.allowManualCheckbox !== false;
   document.getElementById("rulesManualBox").disabled = ar.applyToManual === false;
   document.getElementById("rulesNoEligible").value = ar.onNoEligible || "fallback";
-  const st = state.assignmentStyle || (state.assignmentStyle = { randomness: "medium", coverage: "medium" });
+  const st = state.assignmentStyle || (state.assignmentStyle = { randomness: "medium", coverage: "medium", idleGuard: false });
   document.getElementById("styleRandomness").value = st.randomness || "medium";
   document.getElementById("styleCoverage").value = st.coverage || "medium";
+  document.getElementById("styleIdleGuard").checked = st.idleGuard === true;
   const list = document.getElementById("rulesList");
   list.innerHTML = "";
   ar.rules.forEach((r, i) => {
@@ -2610,6 +2622,7 @@ function initRules() {
   document.getElementById("rulesNoEligible").addEventListener("change", e => { ar().onNoEligible = e.target.value; });
   document.getElementById("styleRandomness").addEventListener("change", e => { state.assignmentStyle.randomness = e.target.value; });
   document.getElementById("styleCoverage").addEventListener("change", e => { state.assignmentStyle.coverage = e.target.value; });
+  document.getElementById("styleIdleGuard").addEventListener("change", e => { state.assignmentStyle.idleGuard = e.target.checked; });
   document.getElementById("addRuleBtn").addEventListener("click", () => {
     if (!state.people.length) return;
     ar().rules.push({ person: state.people[0].name, mode: "only", tasks: [], days: { mode: "automatic", weekdays: [] }, enabled: true });
@@ -2626,6 +2639,7 @@ function renderAll() {
   document.getElementById("cardTitleInput").value = state.appearance.cardTitle || "Task Assignment";
   renderCaptionModeOptions();
   document.getElementById("cardIconLegendInput").checked = state.appearance.cardIconLegend !== false;
+  document.getElementById("cardDrawInfoInput").checked = state.appearance.cardDrawInfo !== false;
   document.getElementById("photoSilentInput").checked = !!state.appearance.photoSilent;
   document.getElementById("captionSilentInput").checked = !!state.appearance.captionSilent;
   document.getElementById("warnOnAutomatedRotationFallbackInput").checked =
@@ -2666,7 +2680,7 @@ async function loadConfig() {
       taskMemory: mergeTaskMemory(cfg.taskMemory),
       holidays: { ...DEFAULT_HOLIDAYS, ...(cfg.holidays || {}) },
       assignmentRules: { enabled: false, applyToManual: true, allowManualCheckbox: true, onNoEligible: "fallback", ...(cfg.assignmentRules || {}), rules: (cfg.assignmentRules && cfg.assignmentRules.rules) || [] },
-      assignmentStyle: { randomness: "medium", coverage: "medium", ...(cfg.assignmentStyle || {}) },
+      assignmentStyle: { randomness: "medium", coverage: "medium", idleGuard: false, ...(cfg.assignmentStyle || {}) },
     };
     renderAll();
     setStatus("Loaded current config.", "ok");
@@ -2706,6 +2720,7 @@ async function saveConfigToServer() {
       cardTitle: document.getElementById("cardTitleInput").value || "Task Assignment",
       captionMode: state.appearance.captionMode || DEFAULT_APPEARANCE.captionMode,
       cardIconLegend: document.getElementById("cardIconLegendInput").checked,
+      cardDrawInfo: document.getElementById("cardDrawInfoInput").checked,
       photoSilent: document.getElementById("photoSilentInput").checked,
       captionSilent: document.getElementById("captionSilentInput").checked,
       warnOnAutomatedRotationFallback: document.getElementById("warnOnAutomatedRotationFallbackInput").checked,
